@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  namespace: {{ .Release.Namespace }}
+data:
+  nginx.conf: |
+    server {
+        listen 80;
+        server_name _;
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ =404;
+        }
+
+        location /api/message {
+            proxy_pass http://python-backend:{{ .Values.python.service.port }}/api/message;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
+        location /api/info {
+            proxy_pass http://python-backend:{{ .Values.python.service.port }}/api/info;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
+        location /api/compute {
+            proxy_pass http://python-backend:{{ .Values.python.service.port }}/api/compute;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_read_timeout 30s;
+        }
+
+        location /health {
+            proxy_pass http://python-backend:{{ .Values.python.service.port }}/health;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+    }
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <title>{{ .Values.nginx.title }}</title>
+    </head>
+    <body>
+      <h1>{{ .Values.nginx.title }}</h1>
+      <button onclick="callApi('/api/message')">Backend Message</button>
+      <button onclick="callApi('/api/info')">Backend Info</button>
+      <button onclick="callApi('/api/compute?seconds=5')">Run Compute (5s)</button>
+      <pre id="output">Click a button above...</pre>
+      <script>
+        async function callApi(path) {
+          const out = document.getElementById('output');
+          out.textContent = 'Loading...';
+          try {
+            const res = await fetch(path);
+            const data = await res.json();
+            out.textContent = JSON.stringify(data, null, 2);
+          } catch (err) {
+            out.textContent = 'Error: ' + err;
+          }
+        }
+      </script>
+    </body>
+    </html>
